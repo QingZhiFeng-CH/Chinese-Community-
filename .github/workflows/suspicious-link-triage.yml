@@ -1,0 +1,100 @@
+name: Suspicious link triage
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: suspicious-link-${{ github.event.issue.number || github.event.issue_comment.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    name: Add labels and request review
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPOSITORY: ${{ github.repository }}
+    steps:
+      - name: Detect untrusted or suspicious links
+        run: |
+          python3 <<'PY'
+          import os
+          import re
+          import subprocess
+          import json
+
+          event_name = os.environ["GITHUB_EVENT_NAME"]
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+              event = json.load(f)
+
+          issue = event["issue"]
+          number = issue["number"]
+          text_parts = [issue.get("title") or "", issue.get("body") or ""]
+
+          if event_name == "issue_comment":
+              comment = event["comment"]
+              text_parts.append(comment.get("body") or "")
+
+          text = "\n".join(text_parts)
+          urls = set(re.findall(r"https?://[^\s<>\"'`]+", text, re.I))
+
+          suspicious_patterns = (
+              r"(?:木马|病毒|勒索软件|后门|挖矿程序|恶意软件)",
+              r"(?:trojan|malware|ransomware|backdoor|cryptominer)",
+              r"(?:免费下载.*(?:软件|工具|应用)|立即下载|破解版|免杀|绕过.*(?:安全|杀毒))",
+              r"(?:free download|cracked|keygen|bypass.*(?:antivirus|security))",
+              r"(?:账号|密码|验证码|钱包).*(?:验证|领取|登录)",
+              r"(?:punycode|xn--)",
+          )
+
+          suspicious = any(re.search(pattern, text, re.I) for pattern in suspicious_patterns)
+
+          # Flag newly supplied links for conservative human review.
+          # This workflow deliberately does not declare a link to be malware.
+          if urls:
+              new_urls = []
+              for url in sorted(urls):
+                  cleaned = url.rstrip(".,;:!?，。；、）》】}")
+                  try:
+                      host = re.match(r"https?://([^/]+)", cleaned, re.I).group(1).lower()
+                  except AttributeError:
+                      continue
+                  if re.search(r"(?:^|\.)(?:top|click|zip|xin|tk|cc)$", host):
+                      suspicious = True
+                  new_urls.append(cleaned)
+              urls = set(new_urls)
+
+          if not suspicious:
+              print("No suspicious link or malware keyword detected.")
+              raise SystemExit(0)
+
+          def gh(*args):
+              subprocess.run(["gh", *args], check=True)
+
+          existing = issue.get("labels") or []
+          existing_names = {label.get("name") if isinstance(label, dict) else str(label) for label in existing}
+          labels = existing_names | {"security-review", "suspicious-link"}
+
+          gh("issue", "edit", str(number), "--repo", os.environ["REPOSITORY"],
+             "--add-label", "security-review", "--add-label", "suspicious-link")
+
+          body = (
+              "### 安全审核提示\n\n"
+              "此议题包含疑似恶意软件关键词或可能需要人工复核的链接。"
+              "仓库维护者会先核实来源、网址和上下文；在确认前不会因此断言链接是木马或病毒。\n\n"
+              "请暂时不要下载、运行或向其他用户分享其中的文件或链接。"
+              "提交者可补充来源、应用用途和官方网址。确认无风险后，维护者会移除审核标签。\n\n"
+              "- [ ] 维护者已核实链接来源与访问结果\n"
+              "- [ ] 已检查是否存在木马、病毒、后门或诱导下载\n"
+              "- [ ] 确认是否保留、修改或关闭议题"
+          )
+          gh("issue", "comment", str(number), "--repo", os.environ["REPOSITORY"], "--body", body)
+
+          print("Added security-review and suspicious-link labels; requested human review.")
+          PY
