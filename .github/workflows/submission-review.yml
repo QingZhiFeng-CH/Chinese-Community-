@@ -1,0 +1,156 @@
+name: Submission review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  review-submission:
+    name: Validate submission details and links
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check description and submitted URLs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          python3 <<'PY'
+          import ipaddress
+          import json
+          import os
+          import re
+          import socket
+          import sys
+          import time
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+              event = json.load(f)
+          pr = event["pull_request"]
+          body = pr.get("body") or ""
+          errors = []
+
+          fields = ["应用用途", "主要功能", "适用对象", "项目网址"]
+          values = {}
+          for field in fields:
+              match = re.search(r"(?m)^\s*[-*]?\s*" + re.escape(field) + r"\s*[：:]\s*(.*?)\s*$", body)
+              value = match.group(1).strip() if match else ""
+              values[field] = value
+              if not value or value in {"暂无", "测试", "示例", "待补充", "无", "TODO", "填写", "待填写"}:
+                  errors.append(f"PR 描述中的「{field}」为空或仍是占位内容。")
+
+          if len(values.get("应用用途", "")) < 5:
+              errors.append("「应用用途」请提供具体说明（至少 5 个字符）。")
+          if len(values.get("主要功能", "")) < 5:
+              errors.append("「主要功能」请提供具体说明（至少 5 个字符）。")
+
+          urls = set()
+          url_pattern = re.compile(r"https?://[^\s<>\"'`]+", re.IGNORECASE)
+          for match in url_pattern.findall(body):
+              urls.add(match.rstrip(".,;:!?，。；、）》】}"))
+
+          # Inspect only added lines from changed-file patches; never check out or execute PR code.
+          api = os.environ["GITHUB_API_URL"].rstrip("/")
+          repo = os.environ["GITHUB_REPOSITORY"]
+          number = pr["number"]
+          page = 1
+          while True:
+              endpoint = f"{api}/repos/{repo}/pulls/{number}/files?per_page=100&page={page}"
+              request = urllib.request.Request(endpoint, headers={
+                  "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              })
+              try:
+                  with urllib.request.urlopen(request, timeout=15) as response:
+                      files = json.load(response)
+              except Exception as exc:
+                  errors.append(f"无法读取 PR 文件变更列表：{exc}")
+                  break
+              if not files:
+                  break
+              for item in files:
+                  patch = item.get("patch") or ""
+                  for line in patch.splitlines():
+                      if line.startswith("+") and not line.startswith("+++"):
+                          for match in url_pattern.findall(line[1:]):
+                              urls.add(match.rstrip(".,;:!?，。；、）》】}"))
+              if len(files) < 100:
+                  break
+              page += 1
+
+          if not urls:
+              errors.append("未找到项目网址；请在 PR 描述和项目提交内容中提供有效的 HTTP(S) 链接。")
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          opener = urllib.request.build_opener(NoRedirect())
+
+          def validate_public_host(host):
+              try:
+                  literal = ipaddress.ip_address(host)
+                  addresses = [literal]
+              except ValueError:
+                  answers = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+                  addresses = [ipaddress.ip_address(answer[4][0]) for answer in answers]
+              if not addresses or any(not address.is_global for address in addresses):
+                  raise ValueError("主机名解析到非公网地址")
+
+          def check_url(initial_url):
+              current = initial_url
+              for _ in range(6):
+                  parsed = urllib.parse.urlsplit(current)
+                  if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
+                      raise ValueError("只接受有效的 HTTP(S) 网址，且不允许嵌入账号信息")
+                  validate_public_host(parsed.hostname)
+                  req = urllib.request.Request(current, method="HEAD", headers={"User-Agent": "Chinese-Community-Link-Check/1.0"})
+                  try:
+                      response = opener.open(req, timeout=12)
+                      status, headers = response.status, response.headers
+                      response.close()
+                  except urllib.error.HTTPError as exc:
+                      status, headers = exc.code, exc.headers
+                      exc.close()
+                  if status in (301, 302, 303, 307, 308):
+                      location = headers.get("Location")
+                      if not location:
+                          raise ValueError(f"HTTP {status}，没有有效重定向地址")
+                      current = urllib.parse.urljoin(current, location)
+                      continue
+                  if status in (405, 501):
+                      req = urllib.request.Request(current, headers={"Range": "bytes=0-0", "User-Agent": "Chinese-Community-Link-Check/1.0"})
+                      try:
+                          response = opener.open(req, timeout=12)
+                          status = response.status
+                          response.close()
+                      except urllib.error.HTTPError as exc:
+                          status = exc.code
+                          exc.close()
+                  if 200 <= status < 400:
+                      return status
+                  raise ValueError(f"服务器返回 HTTP {status}（可能禁止自动检测或链接无效）")
+              raise ValueError("重定向次数过多")
+
+          for url in sorted(urls):
+              try:
+                  status = check_url(url)
+                  print(f"可访问：{url} (HTTP {status})")
+              except Exception as exc:
+                  errors.append(f"链接检查失败：{url} — {exc}")
+
+          if errors:
+              print("\n审核检查未通过：")
+              for error in errors:
+                  print("- " + error)
+              sys.exit(1)
+          print("\n自动检查通过。此检查不代表已确认代码无木马、病毒或其他恶意行为，仍需人工审核。")
+          PY
