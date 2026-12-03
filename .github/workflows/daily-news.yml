@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: daily-news
@@ -14,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    name: Generate daily briefing
+    name: Generate and publish daily briefing
     runs-on: ubuntu-latest
 
     steps:
@@ -34,13 +35,39 @@ jobs:
           TZ: Asia/Shanghai
         run: python scripts/generate_news_brief.py
 
-      - name: Commit and push briefing
+      - name: Publish or update today's comment in issue 4
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          DATE=$(TZ=Asia/Shanghai date +%F)
+          FILE="news/daily/${DATE}.md"
+          MARKER="<!-- daily-news:${DATE} -->"
+          BODY="$(cat "$FILE")
+
+          ---
+          *此简报由每日自动任务生成。${MARKER}*"
+
+          COMMENT_ID=$(gh api --paginate "repos/${GH_REPO}/issues/4/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"${MARKER}\"))) | .id" \
+            | head -n 1 || true)
+
+          if [ -n "$COMMENT_ID" ]; then
+            gh api --method PATCH "repos/${GH_REPO}/issues/comments/${COMMENT_ID}" -f body="$BODY"
+            echo "Updated today's briefing comment on issue #4."
+          else
+            gh issue comment 4 --repo "$GH_REPO" --body "$BODY"
+            echo "Posted today's briefing comment on issue #4."
+          fi
+
+      - name: Commit and push briefing archive
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add news/daily
+          git add news/daily news/README.md
           if git diff --cached --quiet; then
-            echo "No new briefing to commit"
+            echo "No archive changes to commit"
             exit 0
           fi
           git commit -m "chore: publish daily tech news brief"
