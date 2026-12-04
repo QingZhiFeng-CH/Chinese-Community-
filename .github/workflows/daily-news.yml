@@ -1,4 +1,4 @@
-name: Daily Tech News Brief
+name: Daily Mixed News Brief
 
 on:
   schedule:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    name: Generate and publish daily briefing
+    name: Generate and publish daily mixed news briefing
     runs-on: ubuntu-latest
 
     steps:
@@ -30,7 +30,7 @@ jobs:
       - name: Install RSS parser
         run: python -m pip install --disable-pip-version-check --quiet feedparser
 
-      - name: Generate daily news brief
+      - name: Generate daily mixed news brief
         env:
           TZ: Asia/Shanghai
         run: python scripts/generate_news_brief.py
@@ -47,7 +47,7 @@ jobs:
           BODY="$(cat "$FILE")
 
           ---
-          *此简报由每日自动任务生成。${MARKER}*"
+          *此简报由每日自动任务生成，摘要来自公开 RSS/新闻源。${MARKER}*"
 
           COMMENT_ID=$(gh api --paginate "repos/${GH_REPO}/issues/4/comments" \
             --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"${MARKER}\"))) | .id" \
@@ -55,10 +55,8 @@ jobs:
 
           if [ -n "$COMMENT_ID" ]; then
             gh api --method PATCH "repos/${GH_REPO}/issues/comments/${COMMENT_ID}" -f body="$BODY"
-            echo "Updated today's briefing comment on issue #4."
           else
             gh issue comment 4 --repo "$GH_REPO" --body "$BODY"
-            echo "Posted today's briefing comment on issue #4."
           fi
 
       - name: Commit and push briefing archive
@@ -70,5 +68,5 @@ jobs:
             echo "No archive changes to commit"
             exit 0
           fi
-          git commit -m "chore: publish daily tech news brief"
+          git commit -m "chore: publish daily mixed news brief"
           git push
