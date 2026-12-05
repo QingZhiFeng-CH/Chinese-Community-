@@ -1,0 +1,163 @@
+name: Publish translated news briefings
+
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-translated-briefings.yml'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post Chinese translations to issue 4
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = `# 综合新闻简报 · 2026-12-04（中文翻译）
+
+更新时间：2026-12-04 10:57（中国标准时间）
+
+## 1. 黄仁勋在备受关注的参议院听证会上称，AI芯片已被走私至中国
+
+英伟达首席执行官黄仁勋遭到美国议员密集质询，议题涉及AI芯片走私、他与一名涉嫌为中国从事间谍活动者的关系，以及国家安全问题。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/cmrrgn7k29wdo?at_medium=RSS&at_campaign=rss)
+
+## 2. 黄仁勋紧张的参议院听证会上有哪些信息？
+
+听证会上，参议员就有关芯片被走私至中国、他的婚外关系以及他重返英伟达任职的报道，向这位公司负责人提出质询。
+
+来源：[BBC News](https://www.bbc.co.uk/news/videos/cmwy0w15jwe9o?at_medium=RSS&at_campaign=rss)
+
+## 3. 罗素·布兰德就强奸和性侵定罪提出上诉
+
+这位名誉受损的喜剧演员于11月被定罪，目前正在Littlehey监狱服刑。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/c63egd49k3x5o?at_medium=RSS&at_campaign=rss)
+
+## 4. 科技公司为何担忧我们的网络安全？
+
+OpenAI、Anthropic、微软和谷歌等八家大型科技公司呼吁采用更严格的加密标准。
+
+来源：[BBC News](https://www.bbc.co.uk/news/videos/c9rkgrxn0623o?at_medium=RSS&at_campaign=rss)
+
+## 5. 戴维·杰森称网上有关他是性掠夺者的指控“恶毒且虚假”
+
+《Only Fools and Horses》主演戴维·杰森表示，他希望澄清网上的传言，称这些说法“全是谎言”。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/c6x28yxye5eno?at_medium=RSS&at_campaign=rss)
+
+## 6. 银行巨头称，亿万富翁人数达到历史新高
+
+瑞士银行瑞银表示，全球亿万富翁的财富总额如今接近20万亿美元。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/cm742wxl49p1o?at_medium=RSS&at_campaign=rss)
+
+## 7. 2026年为何成为有记录以来天气最异常的年份之一？
+
+正如气象主播西蒙·金（Simon King）所述，2026年出现了严重风暴、干旱、野火和夏季极端热浪等异常天气。
+
+来源：[BBC News](https://www.bbc.co.uk/weather/articles/ck4gn6504462o?at_medium=RSS&at_campaign=rss)
+
+## 8. BBC天气节目主持人托马什·沙费尔纳克尔在任职25年后将离开BBC
+
+这位资深主持人在Instagram上写道：“我在BBC Weather的篇章很快就要落幕了。”
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/cj752xd45702o?at_medium=RSS&at_campaign=rss)
+
+## 9. 泰勒·斯威夫特回应为何没有公开婚纱照
+
+这位流行巨星说：“我从没听说有人愤怒地要求特拉维斯：‘把你婚礼上的礼服给我们看看！快让我们看看！’”
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/c69vwx1rdx18o?at_medium=RSS&at_campaign=rss)
+
+## 10. 苏格兰民族党在预算案中宣布将开征“房东税”
+
+苏格兰财政大臣珍妮·吉尔鲁斯公布了政府2027—2028年度的税收和支出计划。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/c6qx5y8lgjn1o?at_medium=RSS&at_campaign=rss)
+
+微语：持续的小步，也是在改变世界。
+
+---
+*以下为2026-12-05简报的中文翻译。* 
+
+# 综合新闻简报 · 2026-12-05（中文翻译）
+
+更新时间：2026-12-05 10:22（中国标准时间）
+
+## 1. 黄仁勋闭门作证时数百次回答“我不记得”或“我不知道”
+
+新近公开的文字记录显示，在近12小时的作证过程中，英伟达首席执行官黄仁勋有138次回答“我不记得”，另有122次回答“我不知道”。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/c3zxv7r15wpno?at_medium=RSS&at_campaign=rss)
+
+## 2. 安东尼·朱克：特朗普全力支持英伟达负责人，伴随着显著的政治风险
+
+安东尼·朱克撰文指出，特朗普总统对黄仁勋的支持与共和党内许多人的立场并不一致，甚至可能影响特朗普的政治历史定位。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/cqm25j2dv11yo?at_medium=RSS&at_campaign=rss)
+
+## 3. 官员称，俄罗斯核研究中心爆炸事故造成五人死亡
+
+应急部门官员表示，事故发生在一处核武器研发与研究设施；目前“没有威胁”。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/c8zx9325q13eo?at_medium=RSS&at_campaign=rss)
+
+## 4. 视频：萨罗夫核研究中心致命事故已知情况
+
+当地应急部门表示，俄罗斯中部城市萨罗夫的一处核研究设施发生事故，造成五人死亡。
+
+来源：[BBC News](https://www.bbc.co.uk/news/videos/cqkgmkv87g0vo?at_medium=RSS&at_campaign=rss)
+
+## 5. 英法称莫斯科有关伯纳姆与马克龙通话的说法“令人不齿，突破底线”
+
+英国和法国两国政府谴责莫斯科声称两国领导人通话内容遭到泄露，并召见两国大使的做法。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/ck987p066nllo?at_medium=RSS&at_campaign=rss)
+
+## 6. 特朗普前顾问约翰·博尔顿因不当处理机密材料被判入狱
+
+特朗普的前国家安全顾问因与家人分享涉及高级别简报和会议的日记内容，被判处六个月监禁。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/cwvg2ryy4np3o?at_medium=RSS&at_campaign=rss)
+
+## 7. 美国战机在霍尔木兹海峡坠落，飞行员获救
+
+特朗普称，飞行员“状态很好”，但“没人确切知道飞机发生了什么”。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/ck868y92xjy6o?at_medium=RSS&at_campaign=rss)
+
+## 8. 特朗普追授爵士传奇比莉·哈乐黛特赦
+
+这项赦免距这位爵士歌手因持有毒品被定罪已近80年。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/cje39g12rprwo?at_medium=RSS&at_campaign=rss)
+
+## 9. 美国为何关注英国电视执照费？
+
+英国政府正在权衡如何改革电视执照费；与此同时，围绕BBC未来资金来源的讨论持续升温。
+
+来源：[BBC News](https://www.bbc.co.uk/news/videos/cme87w1wwly0o?at_medium=RSS&at_campaign=rss)
+
+## 10. 男子模仿电视剧《嗜血法医》手法杀害24岁女子，被判入狱
+
+本杰明·戴因“骇人且蓄意预谋”的谋杀玛丽亚·萨切亚努一案，被判处终身监禁。
+
+来源：[BBC News](https://www.bbc.co.uk/news/articles/c98r7mne5pxyo?at_medium=RSS&at_campaign=rss)
+
+微语：把今天的知识变成明天的能力。
+
+---
+*此翻译评论由 GitHub Actions 自动发布；原始简报由每日自动任务生成，摘要来自公开 RSS/新闻源。*`;
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: 4,
+              body,
+            });
