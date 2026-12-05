@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Generate a concise daily technology and programming news brief."""
 
+import html
+import json
+import re
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
+from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 import feedparser
@@ -17,6 +21,7 @@ FEEDS = {
     "Hacker News": "https://hnrss.org/frontpage",
     "LWN.net": "https://lwn.net/headlines/rss",
 }
+TRANSLATE_URL = "https://translate.googleapis.com/translate_a/single"
 
 MICRO_MESSAGES = (
     "微语：今天的碎片，终会拼成明天的作品。",
@@ -26,8 +31,43 @@ MICRO_MESSAGES = (
 )
 
 
+def clean_text(value):
+    value = html.unescape(value or "")
+    value = re.sub(r"<[^>]+>", " ", value)
+    return " ".join(value.split())
+
+
+def translate_to_chinese(text):
+    """Translate text with Google's public endpoint; fall back to source on errors."""
+    if not text:
+        return text
+
+    params = urlencode({
+        "client": "gtx",
+        "sl": "auto",
+        "tl": "zh-CN",
+        "dt": "t",
+        "q": text,
+    })
+    request = Request(
+        f"{TRANSLATE_URL}?{params}",
+        headers={"User-Agent": "Mozilla/5.0 (compatible; DailyNewsBrief/1.0)"},
+    )
+    try:
+        with urlopen(request, timeout=10) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        translated = "".join(
+            segment[0]
+            for segment in data[0]
+            if segment and segment[0]
+        ).strip()
+        return translated or text
+    except (OSError, ValueError, IndexError, TypeError):
+        return text
+
+
 def valid_item(entry):
-    title = getattr(entry, "title", "").strip()
+    title = clean_text(getattr(entry, "title", ""))
     link = getattr(entry, "link", "").strip()
     if not title or not link:
         return False
@@ -60,22 +100,21 @@ def main():
             if not valid_item(entry):
                 continue
 
-            title = entry.title.strip()
-            title_key = " ".join(title.lower().split())
+            original_title = clean_text(entry.title)
+            title_key = " ".join(original_title.lower().split())
             if title_key in seen_titles:
                 continue
             seen_titles.add(title_key)
 
-            summary = getattr(entry, "summary", "").strip()
-            summary = " ".join(summary.replace("\n", " ").split())
+            summary = clean_text(getattr(entry, "summary", ""))
             if len(summary) > 120:
                 summary = summary[:117].rstrip() + "..."
 
             ranked.append({
                 "source": source,
-                "title": title,
+                "title": translate_to_chinese(original_title),
                 "link": entry.link.strip(),
-                "summary": summary,
+                "summary": translate_to_chinese(summary),
             })
 
             if len(ranked) >= MAX_ITEMS:
